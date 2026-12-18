@@ -1,0 +1,61 @@
+[build-system]
+requires = ["hatchling>=1.25.0"]
+build-backend = "hatchling.build"
+
+[project]
+name = "colab-ltx25-mcp"
+version = "1.0.0"
+description = "Universal cross-platform MCP server & CLI for generating synchronized 48kHz audio-video MP4s on Google Colab GPUs using Lightricks LTX-2.5 (T2V & I2V)."
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.12"
+authors = [
+  { name = "Julius", email = "julius@users.noreply.github.com" },
+]
+keywords = [
+  "mcp",
+  "avemo",
+  "ltx-2.5",
+  "lightricks",
+  "google-colab",
+  "video-generation",
+  "text-to-video",
+  "image-to-video",
+  "ai-video",
+]
+classifiers = [
+  "Development Status :: 4 - Beta",
+  "Intended Audience :: Developers",
+  "License :: OSI Approved :: MIT License",
+  "Operating System :: OS Independent",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Topic :: Multimedia :: Video",
+  "Topic :: Scientific/Engineering :: Artificial Intelligence",
+]
+dependencies = [
+  "google-colab-cli>=0.8.0",
+]
+
+[project.urls]
+Homepage = "https://github.com/juliusyolo/colab-ltx25-mcp"
+Repository = "https://github.com/juliusyolo/colab-ltx25-mcp"
+Issues = "https://github.com/juliusyolo/colab-ltx25-mcp/issues"
+
+[project.scripts]
+colab-ltx25-mcp = "colab_ltx25.mcp_server:main"
+colab-ltx25 = "colab_ltx25.cli:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/colab_ltx25"]
+artifacts = ["src/colab_ltx25/remote_requirements.txt"]
+
+[tool.hatch.build.targets.sdist]
+include = [
+  "/src",
+  "/tests",
+  "/README.md",
+  "/LICENSE",
+  "/manifest.avemo.json",
+]

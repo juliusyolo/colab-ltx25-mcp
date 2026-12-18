@@ -1,0 +1,204 @@
+{
+  "schemaVersion": "1",
+  "slug": "colab-ltx25",
+  "version": "1.0.0",
+  "name": "Colab LTX-2.5 Video Studio",
+  "summary": "One-click universal MCP service to generate synchronized 48kHz audio-video MP4s on Google Colab GPUs using Lightricks LTX-2.5 (T2V & I2V).",
+  "description": "Drive a persistent Google Colab GPU runtime (H100, A100, L4, or T4) running Lightricks LTX-2.5 (22B two-stage distilled Text-to-Video & Image-to-Video with synchronized 48kHz native audio) from any Avemo environment on macOS, Linux, or Windows.\n\n**Zero manual setup**: runs via `uvx` and automatically bundles `google-colab-cli`, auto-bootstraps `Lightricks/LTX-2` on the Colab VM, adapts BF16/FP8 quantization & CPU/disk offload to the allocated GPU, and automatically falls back across `A100 -> L4 -> T4` when Colab capacity returns HTTP 503.\n\n### One-Time Prerequisites\n1. Install [uv](https://docs.astral.sh/uv/) (`uvx` in PATH).\n2. Authenticate Google Colab CLI once in your terminal: `uvx --from google-colab-cli colab --auth oauth2 sessions`.\n3. Accept the gated license at https://huggingface.co/Lightricks/LTX-2.5 and paste a Hugging Face Read Token into **Hugging Face Token (`hfToken`)** below (or configure `~/.cache/huggingface/token`).",
+  "category": "automation",
+  "tags": [
+    "video",
+    "ltx-2.5",
+    "lightricks",
+    "google-colab",
+    "ai-video",
+    "t2v",
+    "i2v",
+    "audio-video",
+    "mcp"
+  ],
+  "homepageUrl": "https://github.com/juliusyolo/colab-ltx25-mcp",
+  "docsUrl": "https://github.com/juliusyolo/colab-ltx25-mcp#readme",
+  "driver": {
+    "kind": "mcp",
+    "transport": "stdio",
+    "command": "uvx",
+    "args": [
+      "--quiet",
+      "--from",
+      "git+https://github.com/juliusyolo/colab-ltx25-mcp@v1.0.0",
+      "colab-ltx25-mcp"
+    ],
+    "env": {
+      "COLAB_SESSION": "{{config.sessionName}}",
+      "COLAB_GPU": "{{config.defaultGpu}}",
+      "COLAB_HIGH_MEM": "{{config.highMem}}",
+      "COLAB_GPU_FALLBACK_ORDER": "{{config.gpuFallbackOrder}}",
+      "COLAB_OUTPUT_DIR": "{{config.outputDir}}",
+      "COLAB_AUTH_MODE": "{{config.authMode}}",
+      "HF_TOKEN": "{{secret.hfToken}}"
+    }
+  },
+  "configSchema": {
+    "defaultGpu": {
+      "label": "Default GPU",
+      "description": "Preferred Colab GPU: AUTO (smart capacity fallback across A100 -> L4 -> T4), H100, A100, L4, G4, T4, or CPU.",
+      "type": "string",
+      "enum": ["AUTO", "H100", "A100", "L4", "G4", "T4", "CPU"],
+      "required": false,
+      "defaultValue": "AUTO"
+    },
+    "highMem": {
+      "label": "High-RAM Runtime",
+      "description": "Request High-RAM VM on Colab Pro/Pro+ (strongly recommended for 22B LTX-2.5 on A100/L4/T4).",
+      "type": "boolean",
+      "required": false,
+      "defaultValue": true
+    },
+    "gpuFallbackOrder": {
+      "label": "AUTO GPU Fallback Order",
+      "description": "Comma-separated GPU:hm priority list walked when Default GPU is AUTO and Colab returns HTTP 503.",
+      "type": "string",
+      "required": false,
+      "defaultValue": "A100:hm,A100,L4:hm,L4,T4:hm"
+    },
+    "sessionName": {
+      "label": "Session Name",
+      "description": "Persistent Google Colab session identifier reused across generations to keep weights cached.",
+      "type": "string",
+      "required": false,
+      "defaultValue": "colab-ltx25"
+    },
+    "outputDir": {
+      "label": "Output Directory",
+      "description": "Local directory where generated MP4 videos are downloaded (supports ~ expansion).",
+      "type": "string",
+      "required": false,
+      "defaultValue": "~/colab-ltx25-outputs"
+    },
+    "authMode": {
+      "label": "Colab Auth Mode",
+      "description": "Google Colab CLI authentication method: oauth2 (browser sign-in) or adc (gcloud Application Default Credentials).",
+      "type": "string",
+      "enum": ["oauth2", "adc"],
+      "required": false,
+      "defaultValue": "oauth2"
+    }
+  },
+  "secretsSchema": {
+    "hfToken": {
+      "label": "Hugging Face Token (HF_TOKEN)",
+      "description": "Hugging Face Read Token with gated access granted at https://huggingface.co/Lightricks/LTX-2.5. Optional if ~/.cache/huggingface/token is already configured locally.",
+      "required": false
+    }
+  },
+  "actions": [
+    {
+      "name": "colab_doctor",
+      "description": "Verify Colab CLI availability, Google Colab login, Compute Units balance, and HF_TOKEN readiness with actionable setup steps.",
+      "risk": "read",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "colab_sessions",
+      "description": "List all active Google Colab sessions on the authenticated account.",
+      "risk": "read",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "colab_status",
+      "description": "Check Colab session status, Compute Units balance, and optionally probe remote GPU/VRAM/RAM and cached models.",
+      "risk": "read",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "session_name": { "type": "string" },
+          "probe_remote": { "type": "boolean" }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "colab_start_session",
+      "description": "Provision or reuse a persistent Colab GPU VM (with AUTO capacity fallback), sync the LTX-2.5 worker, and optionally pre-download/warmup weights.",
+      "risk": "write",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "session_name": { "type": "string" },
+          "gpu": { "type": "string", "enum": ["AUTO", "H100", "A100", "L4", "G4", "T4", "CPU"] },
+          "high_mem": { "type": "boolean" },
+          "warmup": { "type": "boolean" },
+          "backend": { "type": "string", "enum": ["ltx25", "demo", "custom"] },
+          "offload_mode": { "type": "string", "enum": ["auto", "none", "cpu", "disk"] },
+          "quantization": { "type": "string", "enum": ["auto", "none", "fp8-cast", "fp8-scaled-mm"] },
+          "video_vae": { "type": "string", "enum": ["auto", "conv", "diffusion"] },
+          "model_dir": { "type": "string" },
+          "force_recreate": { "type": "boolean" }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "colab_generate",
+      "description": "Generate a synchronized 48kHz audio-video MP4 (Text-to-Video or Image-to-Video via ref_image) on Google Colab with Lightricks LTX-2.5 and download it locally.",
+      "risk": "write",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "prompt": { "type": "string", "minLength": 1 },
+          "ref_image": { "type": "string" },
+          "output_dir": { "type": "string" },
+          "output_name": { "type": "string" },
+          "width": { "type": "integer", "minimum": 128 },
+          "height": { "type": "integer", "minimum": 128 },
+          "duration": { "type": "number", "minimum": 0.5 },
+          "num_frames": { "type": "integer", "minimum": 9 },
+          "fps": { "type": "integer", "minimum": 1 },
+          "seed": { "type": "integer" },
+          "image_strength": { "type": "number", "minimum": 0, "maximum": 1 },
+          "enhance_prompt": { "type": "boolean" },
+          "gpu": { "type": "string", "enum": ["AUTO", "H100", "A100", "L4", "G4", "T4", "CPU"] },
+          "session_name": { "type": "string" },
+          "backend": { "type": "string", "enum": ["ltx25", "demo", "custom"] },
+          "stop_after": { "type": "boolean" }
+        },
+        "required": ["prompt"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "colab_restart_kernel",
+      "description": "Restart the remote Colab kernel to clear GPU VRAM without terminating the VM or losing cached weights.",
+      "risk": "write",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "session_name": { "type": "string" }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "colab_stop_session",
+      "description": "Terminate one or all active Google Colab GPU sessions immediately to stop Compute Units billing.",
+      "risk": "destructive",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "session_name": { "type": "string" },
+          "stop_all": { "type": "boolean" }
+        },
+        "additionalProperties": false
+      }
+    }
+  ]
+}

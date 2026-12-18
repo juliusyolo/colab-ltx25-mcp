@@ -1,0 +1,16 @@
+# Dependencies for Lightricks LTX-2.5 (automatically bootstrapped by remote_worker.py,
+# or installed explicitly via `colab-ltx25 start --install-requirements`).
+# Note: Google Colab already provides CUDA-enabled torch/torchvision/torchaudio.
+huggingface_hub>=0.30.0
+hf_transfer>=0.1.8
+transformers>=5.8.0,<5.15
+accelerate>=1.0.0
+safetensors>=0.4.5
+einops>=0.8.0
+colour-science>=0.4.4
+scipy>=1.14
+av>=12.0.0
+pillow>=10.0.0
+tqdm>=4.66.0
+openimageio>=2.5.0
+cloudpickle>=3.1
